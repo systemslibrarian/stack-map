@@ -28,7 +28,9 @@
       })();
     </script>
 
-    <nav class="site-nav">
+    <a href="#main-content" class="skip-link">Skip to content</a>
+
+    <nav class="site-nav" aria-label="Main navigation">
       <a href="/stack-map/" class="nav-brand">stack-map</a>
       <div id="nav-right" class="nav-right"></div>
     </nav>
@@ -38,8 +40,8 @@
       <button class="mode-tab" role="tab" aria-selected="false" data-panel="db-panel">Database guide</button>
     </div>
 
-    <main>
-      <div id="wizard-panel" class="panel active"></div>
+    <main id="main-content">
+      <div id="wizard-panel" class="panel active" aria-live="polite"></div>
       <div id="db-panel" class="panel" hidden></div>
     </main>
 

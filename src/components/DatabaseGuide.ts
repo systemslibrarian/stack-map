@@ -122,15 +122,15 @@ export function mountDatabaseGuide(el: HTMLElement, deps: DbGuideDeps): void {
       bars.className = 'db-bars';
       bars.innerHTML = `
         <div class="db-bar-row">
-          <span class="bar-label">Scalability</span>
-          <div class="bar-track">
+          <span class="bar-label" id="scale-${db.id}">Scalability</span>
+          <div class="bar-track" role="meter" aria-labelledby="scale-${db.id}" aria-valuenow="${db.scalability}" aria-valuemin="0" aria-valuemax="5">
             <div class="bar-fill bar-blue" style="width: ${db.scalability * 20}%"></div>
           </div>
           <span class="bar-val">${db.scalability}/5</span>
         </div>
         <div class="db-bar-row">
-          <span class="bar-label">Dev experience</span>
-          <div class="bar-track">
+          <span class="bar-label" id="devexp-${db.id}">Dev experience</span>
+          <div class="bar-track" role="meter" aria-labelledby="devexp-${db.id}" aria-valuenow="${db.devExp}" aria-valuemin="0" aria-valuemax="5">
             <div class="bar-fill bar-green" style="width: ${db.devExp * 20}%"></div>
           </div>
           <span class="bar-val">${db.devExp}/5</span>

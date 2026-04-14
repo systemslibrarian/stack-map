@@ -36,6 +36,25 @@ a:hover {
   outline-offset: 2px;
 }
 
+/* ── Skip link ── */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 1000;
+  padding: 0.5rem 1rem;
+  background: var(--blue);
+  color: #fff;
+  font-size: 0.85rem;
+  border-radius: var(--r);
+  text-decoration: none;
+}
+
+.skip-link:focus {
+  left: 1rem;
+  top: 0.5rem;
+}
+
 /* ── Sticky nav ── */
 .site-nav {
   position: sticky;
@@ -673,5 +692,33 @@ a:hover {
   .mode-tab {
     flex: 1;
     text-align: center;
+  }
+}
+
+/* ── Touch targets (WCAG 2.5.8 — 44px min) ── */
+.option-pill {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.db-filter-tab,
+.mode-tab {
+  min-height: 44px;
+}
+
+.scenario-card {
+  min-height: 44px;
+}
+
+/* ── Reduced motion ── */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

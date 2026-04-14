@@ -18,6 +18,8 @@ export function mountWizard(el: HTMLElement, deps: WizardDeps): void {
     // Step indicator
     const indicator = document.createElement('div');
     indicator.className = 'step-indicator';
+    indicator.setAttribute('aria-label', `Step ${step} of 3`);
+    indicator.setAttribute('role', 'status');
     indicator.innerHTML = [1, 2, 3].map(s =>
       `<span class="step-dot${s === step ? ' active' : ''}${s < step ? ' done' : ''}">${s}</span>`
     ).join('<span class="step-line"></span>');
@@ -36,6 +38,8 @@ export function mountWizard(el: HTMLElement, deps: WizardDeps): void {
 
     const grid = document.createElement('div');
     grid.className = 'scenario-grid';
+    grid.setAttribute('role', 'radiogroup');
+    grid.setAttribute('aria-label', 'Select a project scenario');
 
     SCENARIOS.forEach(s => {
       const card = document.createElement('button');
@@ -95,6 +99,7 @@ export function mountWizard(el: HTMLElement, deps: WizardDeps): void {
         const btn = document.createElement('button');
         btn.className = 'option-pill' + (answers[q.id] === opt.v ? ' selected' : '');
         btn.textContent = opt.l;
+        btn.setAttribute('aria-pressed', String(answers[q.id] === opt.v));
         btn.addEventListener('click', () => {
           answers[q.id] = opt.v;
           render();
