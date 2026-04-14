@@ -8,27 +8,63 @@ import { DATABASES } from './data/databases'
 import { QUESTIONS } from './data/questions'
 
 document.addEventListener('DOMContentLoaded', () => {
-  mountThemeToggle(document.getElementById('nav-right')!)
-  mountWizard(document.getElementById('wizard-panel')!, { QUESTIONS, decide })
-  mountDatabaseGuide(document.getElementById('db-panel')!, { DATABASES })
-  mountFooter(document.getElementById('footer')!)
+  const navRight = document.getElementById('nav-right')
+  const wizardPanel = document.getElementById('wizard-panel')
+  const dbPanel = document.getElementById('db-panel')
+  const footer = document.getElementById('footer')
+
+  if (!navRight || !wizardPanel || !dbPanel || !footer) {
+    throw new Error('App shell mount points are missing from index.html')
+  }
+
+  mountThemeToggle(navRight)
+  mountWizard(wizardPanel, { QUESTIONS, decide })
+  mountDatabaseGuide(dbPanel, { DATABASES })
+  mountFooter(footer)
 
   // Mode tab switching
-  const tabs = document.querySelectorAll<HTMLButtonElement>('.mode-tab')
-  tabs.forEach(tab => {
-    tab.addEventListener('click', () => {
-      tabs.forEach(t => {
-        t.classList.remove('active')
-        t.setAttribute('aria-selected', 'false')
-      })
-      tab.classList.add('active')
-      tab.setAttribute('aria-selected', 'true')
+  const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('.mode-tab'))
 
-      const targetId = tab.dataset.panel!
-      document.querySelectorAll<HTMLElement>('.panel').forEach(p => {
-        p.hidden = p.id !== targetId
-        p.classList.toggle('active', p.id === targetId)
-      })
+  function activateTab(tab: HTMLButtonElement): void {
+    tabs.forEach(t => {
+      const isActive = t === tab
+        t.classList.remove('active')
+      t.setAttribute('aria-selected', String(isActive))
+      t.tabIndex = isActive ? 0 : -1
+      t.classList.toggle('active', isActive)
+    })
+
+    const targetId = tab.dataset.panel
+    if (!targetId) return
+
+    document.querySelectorAll<HTMLElement>('.panel').forEach(panel => {
+      const isActive = panel.id === targetId
+      panel.hidden = !isActive
+      panel.classList.toggle('active', isActive)
+    })
+  }
+
+  tabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => {
+      activateTab(tab)
+    })
+
+    tab.addEventListener('keydown', event => {
+      if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft' && event.key !== 'Home' && event.key !== 'End') {
+        return
+      }
+
+      event.preventDefault()
+
+      let nextIndex = index
+      if (event.key === 'ArrowRight') nextIndex = (index + 1) % tabs.length
+      if (event.key === 'ArrowLeft') nextIndex = (index - 1 + tabs.length) % tabs.length
+      if (event.key === 'Home') nextIndex = 0
+      if (event.key === 'End') nextIndex = tabs.length - 1
+
+      const nextTab = tabs[nextIndex]
+      nextTab.focus()
+      activateTab(nextTab)
     })
   })
 })

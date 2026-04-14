@@ -4,12 +4,14 @@ const moonSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" 
 
 export function mountThemeToggle(targetEl: HTMLElement): void {
   const btn = document.createElement('button');
+  btn.type = 'button';
   btn.className = 'theme-toggle';
-  btn.setAttribute('aria-label', 'Toggle theme');
 
   function updateIcon(): void {
     const theme = document.documentElement.dataset.theme;
     btn.innerHTML = theme === 'dark' ? sunSvg : moonSvg;
+    btn.setAttribute('aria-label', theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
+    btn.title = theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme';
   }
 
   btn.addEventListener('click', () => {

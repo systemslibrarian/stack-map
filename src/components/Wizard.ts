@@ -12,6 +12,20 @@ export function mountWizard(el: HTMLElement, deps: WizardDeps): void {
   let answers: Record<string, string> = {};
   let result: StackRec | null = null;
 
+  function selectScenario(scenarioId: string): void {
+    selectedScenario = scenarioId;
+    answers = {};
+    result = null;
+    step = 2;
+    render();
+  }
+
+  function moveScenarioFocus(currentIndex: number, direction: number): void {
+    const scenarioButtons = Array.from(el.querySelectorAll<HTMLButtonElement>('.scenario-card'));
+    const nextIndex = (currentIndex + direction + scenarioButtons.length) % scenarioButtons.length;
+    scenarioButtons[nextIndex]?.focus();
+  }
+
   function render(): void {
     el.innerHTML = '';
 
@@ -43,20 +57,32 @@ export function mountWizard(el: HTMLElement, deps: WizardDeps): void {
 
     SCENARIOS.forEach(s => {
       const card = document.createElement('button');
+      card.type = 'button';
       card.className = 'scenario-card' + (selectedScenario === s.id ? ' selected' : '');
       card.setAttribute('role', 'radio');
       card.setAttribute('aria-checked', String(selectedScenario === s.id));
-      card.setAttribute('tabindex', '0');
+      card.tabIndex = selectedScenario === null
+        ? 0
+        : selectedScenario === s.id
+          ? 0
+          : -1;
       card.innerHTML = `
         <span class="scenario-name">${s.name}</span>
         <span class="scenario-desc">${s.desc}</span>
       `;
-      card.addEventListener('click', () => {
-        selectedScenario = s.id;
-        answers = {};
-        result = null;
-        step = 2;
-        render();
+      card.addEventListener('click', () => selectScenario(s.id));
+      card.addEventListener('keydown', event => {
+        const currentIndex = SCENARIOS.findIndex(candidate => candidate.id === s.id);
+        if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+          event.preventDefault();
+          moveScenarioFocus(currentIndex, 1);
+        } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+          event.preventDefault();
+          moveScenarioFocus(currentIndex, -1);
+        } else if (event.key === ' ' || event.key === 'Enter') {
+          event.preventDefault();
+          selectScenario(s.id);
+        }
       });
       grid.appendChild(card);
     });
@@ -79,17 +105,22 @@ export function mountWizard(el: HTMLElement, deps: WizardDeps): void {
     questions.forEach(q => {
       const group = document.createElement('div');
       group.className = 'question-group';
+      group.setAttribute('role', 'radiogroup');
 
-      const label = document.createElement('label');
+      const label = document.createElement('div');
       label.className = 'question-label';
+      label.id = `question-${q.id}`;
       label.textContent = q.label;
       group.appendChild(label);
+      group.setAttribute('aria-labelledby', label.id);
 
       if (q.hint) {
         const hint = document.createElement('p');
         hint.className = 'question-hint';
+        hint.id = `question-hint-${q.id}`;
         hint.textContent = q.hint;
         group.appendChild(hint);
+        group.setAttribute('aria-describedby', hint.id);
       }
 
       const pills = document.createElement('div');
@@ -97,12 +128,31 @@ export function mountWizard(el: HTMLElement, deps: WizardDeps): void {
 
       q.opts.forEach(opt => {
         const btn = document.createElement('button');
+        btn.type = 'button';
         btn.className = 'option-pill' + (answers[q.id] === opt.v ? ' selected' : '');
         btn.textContent = opt.l;
-        btn.setAttribute('aria-pressed', String(answers[q.id] === opt.v));
+        btn.setAttribute('role', 'radio');
+        btn.setAttribute('aria-checked', String(answers[q.id] === opt.v));
+        btn.tabIndex = answers[q.id] === opt.v || answers[q.id] === undefined && q.opts[0] === opt ? 0 : -1;
         btn.addEventListener('click', () => {
           answers[q.id] = opt.v;
           render();
+        });
+        btn.addEventListener('keydown', event => {
+          const currentIndex = q.opts.findIndex(candidate => candidate.v === opt.v);
+          if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+            event.preventDefault();
+            const next = pills.querySelectorAll<HTMLButtonElement>('.option-pill')[(currentIndex + 1) % q.opts.length];
+            next?.focus();
+          } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            const next = pills.querySelectorAll<HTMLButtonElement>('.option-pill')[(currentIndex - 1 + q.opts.length) % q.opts.length];
+            next?.focus();
+          } else if (event.key === ' ' || event.key === 'Enter') {
+            event.preventDefault();
+            answers[q.id] = opt.v;
+            render();
+          }
         });
         pills.appendChild(btn);
       });
@@ -118,6 +168,7 @@ export function mountWizard(el: HTMLElement, deps: WizardDeps): void {
     actions.className = 'wizard-actions';
 
     const backBtn = document.createElement('button');
+    backBtn.type = 'button';
     backBtn.className = 'btn-ghost';
     backBtn.textContent = 'Back';
     backBtn.addEventListener('click', () => {
@@ -129,6 +180,7 @@ export function mountWizard(el: HTMLElement, deps: WizardDeps): void {
     const allAnswered = questions.every(q => answers[q.id] !== undefined);
 
     const submitBtn = document.createElement('button');
+    submitBtn.type = 'button';
     submitBtn.className = 'btn-primary';
     submitBtn.textContent = 'Get my stack recommendation';
     submitBtn.disabled = !allAnswered;
@@ -229,6 +281,7 @@ export function mountWizard(el: HTMLElement, deps: WizardDeps): void {
     actions.className = 'wizard-actions result-actions';
 
     const adjustBtn = document.createElement('button');
+    adjustBtn.type = 'button';
     adjustBtn.className = 'btn-ghost';
     adjustBtn.textContent = 'Adjust answers';
     adjustBtn.addEventListener('click', () => {
@@ -238,6 +291,7 @@ export function mountWizard(el: HTMLElement, deps: WizardDeps): void {
     actions.appendChild(adjustBtn);
 
     const diffBtn = document.createElement('button');
+    diffBtn.type = 'button';
     diffBtn.className = 'btn-ghost';
     diffBtn.textContent = 'Different scenario';
     diffBtn.addEventListener('click', () => {
@@ -250,12 +304,24 @@ export function mountWizard(el: HTMLElement, deps: WizardDeps): void {
     actions.appendChild(diffBtn);
 
     const buildBtn = document.createElement('button');
+    buildBtn.type = 'button';
     buildBtn.className = 'btn-primary';
     buildBtn.textContent = 'Build this stack ↗';
-    buildBtn.addEventListener('click', () => {
+    buildBtn.addEventListener('click', async () => {
       const prompt = `Walk me through implementing the ${result!.headline} stack for my project`;
-      if (navigator.clipboard) {
-        navigator.clipboard.writeText(prompt);
+      if (navigator.clipboard && window.isSecureContext) {
+        try {
+          await navigator.clipboard.writeText(prompt);
+          buildBtn.textContent = 'Copied prompt!';
+          setTimeout(() => { buildBtn.textContent = 'Build this stack ↗'; }, 2000);
+          return;
+        } catch {
+          // Fall back to a manual copy prompt below.
+        }
+      }
+
+      const fallback = window.prompt('Copy this prompt:', prompt);
+      if (fallback !== null) {
         buildBtn.textContent = 'Copied prompt!';
         setTimeout(() => { buildBtn.textContent = 'Build this stack ↗'; }, 2000);
       }

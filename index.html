@@ -36,13 +36,13 @@
     </nav>
 
     <div class="mode-tabs" role="tablist">
-      <button class="mode-tab active" role="tab" aria-selected="true" data-panel="wizard-panel">Stack wizard</button>
-      <button class="mode-tab" role="tab" aria-selected="false" data-panel="db-panel">Database guide</button>
+      <button id="wizard-tab" class="mode-tab active" role="tab" aria-selected="true" aria-controls="wizard-panel" tabindex="0" data-panel="wizard-panel">Stack wizard</button>
+      <button id="db-tab" class="mode-tab" role="tab" aria-selected="false" aria-controls="db-panel" tabindex="-1" data-panel="db-panel">Database guide</button>
     </div>
 
     <main id="main-content">
-      <div id="wizard-panel" class="panel active" aria-live="polite"></div>
-      <div id="db-panel" class="panel" hidden></div>
+      <div id="wizard-panel" class="panel active" role="tabpanel" aria-labelledby="wizard-tab" aria-live="polite"></div>
+      <div id="db-panel" class="panel" role="tabpanel" aria-labelledby="db-tab" hidden></div>
     </main>
 
     <div id="footer"></div>

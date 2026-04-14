@@ -31,6 +31,11 @@ function layerColor(type: Layer): string {
 export function mountDatabaseGuide(el: HTMLElement, deps: DbGuideDeps): void {
   let activeFilter: string = 'all';
 
+  function activateFilter(nextFilter: string): void {
+    activeFilter = nextFilter;
+    render();
+  }
+
   function render(): void {
     el.innerHTML = '';
 
@@ -51,13 +56,31 @@ export function mountDatabaseGuide(el: HTMLElement, deps: DbGuideDeps): void {
 
     LAYER_ORDER.forEach(key => {
       const tab = document.createElement('button');
+      tab.type = 'button';
+      tab.id = `db-tab-${key}`;
       tab.className = 'db-filter-tab' + (activeFilter === key ? ' active' : '');
       tab.setAttribute('role', 'tab');
       tab.setAttribute('aria-selected', String(activeFilter === key));
+      tab.setAttribute('aria-controls', 'db-results');
+      tab.tabIndex = activeFilter === key ? 0 : -1;
       tab.textContent = LAYER_LABELS[key];
-      tab.addEventListener('click', () => {
-        activeFilter = key;
-        render();
+      tab.addEventListener('click', () => activateFilter(key));
+      tab.addEventListener('keydown', event => {
+        const currentIndex = LAYER_ORDER.findIndex(candidate => candidate === key);
+        if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft' && event.key !== 'Home' && event.key !== 'End') {
+          return;
+        }
+
+        event.preventDefault();
+
+        let nextIndex = currentIndex;
+        if (event.key === 'ArrowRight') nextIndex = (currentIndex + 1) % LAYER_ORDER.length;
+        if (event.key === 'ArrowLeft') nextIndex = (currentIndex - 1 + LAYER_ORDER.length) % LAYER_ORDER.length;
+        if (event.key === 'Home') nextIndex = 0;
+        if (event.key === 'End') nextIndex = LAYER_ORDER.length - 1;
+
+        const nextKey = LAYER_ORDER[nextIndex];
+        activateFilter(nextKey);
       });
       tabs.appendChild(tab);
     });
@@ -66,7 +89,10 @@ export function mountDatabaseGuide(el: HTMLElement, deps: DbGuideDeps): void {
 
     // Database grid
     const grid = document.createElement('div');
+    grid.id = 'db-results';
     grid.className = 'db-grid';
+    grid.setAttribute('role', 'tabpanel');
+    grid.setAttribute('aria-labelledby', `db-tab-${activeFilter}`);
 
     const filtered = activeFilter === 'all'
       ? deps.DATABASES
