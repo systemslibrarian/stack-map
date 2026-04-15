@@ -1,5 +1,182 @@
 import type { StackRec } from '../data/types';
 
+/** Partial rec with only the original fields — enrichment fills in the rest */
+interface CoreRec {
+  headline: string;
+  database: string;
+  databaseWhy: string;
+  backend: string;
+  backendWhy: string;
+  frontend: string;
+  frontendWhy: string;
+  searchLayer: string | null;
+  searchLayerWhy: string | null;
+  auth: string | null;
+  costEstimate: string;
+  complexity: 'low' | 'medium' | 'high';
+  alternatives: string[];
+  caveat: string | null;
+  _whyWon?: string;
+  _pros?: string[];
+  _cons?: string[];
+  _lockIn?: 'low' | 'medium' | 'high';
+  _confidenceLevel?: 'high' | 'medium' | 'low';
+  _confidenceContext?: string;
+  _switchCondition?: string;
+  _switchNext?: string;
+  _schema?: string;
+  _cheaperAlt?: string;
+  _scalableAlt?: string;
+  _simplerAlt?: string;
+}
+
+function enrich(core: CoreRec, scenario: string, answers: Record<string, string>): StackRec {
+  const teamSize = answers.teamSize || 'solo';
+  const budget = answers.budget || 'free';
+  const experience = answers.experience || 'intermediate';
+
+  const frontendName = core.frontend.split(' on ')[0].split(' (')[0].trim();
+  const backendName = core.backend.split(' on ')[0].split(' (')[0].trim();
+  const dbName = core.database.split(' (')[0].trim();
+
+  const whyWon = core._whyWon ||
+    `${dbName} was selected because it matches your ${scenario.replace(/-/g, ' ')} requirements at the ${teamSize} team level within a ${budget} budget. ${core.databaseWhy.split('.')[0]}.`;
+
+  const pros = core._pros || [
+    core.databaseWhy.split('.')[0] + '.',
+    core.backendWhy ? core.backendWhy.split('.')[0] + '.' : 'Efficient backend architecture.',
+    core.frontendWhy ? core.frontendWhy.split('.')[0] + '.' : 'Solid developer experience.',
+  ];
+
+  const cons = core._cons || [
+    core.caveat || 'Ensure you test with realistic data volumes before committing.',
+    core.complexity === 'high' ? 'Higher complexity requires experienced developers.' : 'May require migration if requirements change significantly.',
+  ];
+
+  const lockIn = core._lockIn || (
+    core.database.toLowerCase().includes('firebase') ? 'high' :
+    core.database.toLowerCase().includes('supabase') ? 'low' :
+    core.database.toLowerCase().includes('mongodb atlas') ? 'medium' :
+    core.database.toLowerCase().includes('retool') ? 'high' :
+    'medium'
+  );
+
+  const tradeoffs = {
+    pros,
+    cons,
+    complexityText: core.complexity === 'low' ? 'Low — suitable for solo developers and small teams' :
+                     core.complexity === 'medium' ? 'Medium — plan 1-2 weeks for initial setup and configuration' :
+                     'High — expect 3-4 weeks of setup and some ongoing operational complexity',
+    costExpectation: core.costEstimate,
+    lockInRisk: lockIn,
+  };
+
+  const confidenceLevel = core._confidenceLevel || (
+    experience === 'beginner' ? (core.complexity === 'low' ? 'high' : 'medium') :
+    teamSize === 'enterprise' ? (core.complexity === 'high' ? 'medium' : 'high') :
+    'high'
+  );
+
+  const confidenceContext = core._confidenceContext || (
+    confidenceLevel === 'high' ? `High confidence for ${teamSize === 'solo' ? 'solo developers' : teamSize === 'small' ? 'small teams' : 'enterprise teams'} building ${scenario.replace(/-/g, ' ')} apps.` :
+    confidenceLevel === 'medium' ? `Medium confidence — review tradeoffs carefully for your ${teamSize} team context.` :
+    `Lower confidence — this stack may need customization for your specific requirements.`
+  );
+
+  const confidence = { level: confidenceLevel, context: confidenceContext };
+
+  const whenToSwitch = {
+    condition: core._switchCondition || (
+      core.complexity === 'low' ? 'When you exceed 10K daily active users or need features not supported by the managed service.' :
+      core.complexity === 'medium' ? 'When you hit the limits of the free/hobby tier or need multi-region deployment.' :
+      'When operational overhead exceeds your team\'s capacity or costs become prohibitive.'
+    ),
+    nextStack: core._switchNext || (
+      core.alternatives.length > 0 ? `Consider migrating to ${core.alternatives[0]}.` : 'Evaluate a custom self-hosted solution.'
+    ),
+  };
+
+  const nextSteps = [
+    `Create ${frontendName} project: \`npx create-next-app@latest\` or \`npm create vite@latest\``,
+    `Set up ${backendName}: configure environment variables, install SDK`,
+    `Configure ${dbName}: create database, define schema, set up connection`,
+    core.auth ? `Add authentication: integrate ${core.auth}` : 'Skip auth (not required for this scenario)',
+    core.searchLayer ? `Add search layer: configure ${core.searchLayer}` : 'No additional search layer needed',
+    'Deploy: push to Git, connect to hosting platform, verify production build',
+  ];
+
+  const starterPrompt = `You are a senior full-stack engineer. Build a ${scenario.replace(/-/g, ' ')} application using this stack:
+- Frontend: ${core.frontend}
+- Backend: ${core.backend}
+- Database: ${core.database}${core.searchLayer ? `\n- Search: ${core.searchLayer}` : ''}${core.auth ? `\n- Auth: ${core.auth}` : ''}
+
+Requirements:
+1. Set up the project structure with proper TypeScript configuration
+2. Create the database schema and migrations
+3. Implement the ${core.auth ? 'authenticated ' : ''}API layer
+4. Build the frontend with responsive design
+5. Add error handling and loading states
+6. Configure deployment
+
+Provide complete, production-ready code with proper error handling.`;
+
+  const suggestedSchema = core._schema || (
+    core.database.includes('Firestore') || core.database.includes('None') ? null :
+    `-- Core tables for ${scenario.replace(/-/g, ' ')} app
+CREATE TABLE users (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  email TEXT UNIQUE NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE TABLE ${scenario === 'saas' ? 'organizations' : 'items'} (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  ${scenario === 'saas' ? 'name TEXT NOT NULL,\n  owner_id UUID REFERENCES users(id)' : 'title TEXT NOT NULL,\n  content TEXT,\n  user_id UUID REFERENCES users(id)'},
+  created_at TIMESTAMPTZ DEFAULT now(),
+  updated_at TIMESTAMPTZ DEFAULT now()
+);`
+  );
+
+  const isFree = core.costEstimate.startsWith('$0');
+  const costTier = {
+    freeTierViable: isFree,
+    hobby: isFree ? '$0 — free tier covers development and small production' : core.costEstimate.split('–')[0].trim(),
+    production: core.costEstimate.includes('–') ? core.costEstimate.split('–')[1].trim() : core.costEstimate,
+  };
+
+  const altOptions = {
+    cheaper: core._cheaperAlt || (core.alternatives.find(a => a.toLowerCase().includes('free') || a.toLowerCase().includes('supabase') || a.toLowerCase().includes('pocketbase')) || core.alternatives[0] || 'Self-host open-source alternatives'),
+    moreScalable: core._scalableAlt || (core.alternatives.find(a => a.toLowerCase().includes('aws') || a.toLowerCase().includes('planet') || a.toLowerCase().includes('cockroach')) || core.alternatives[0] || 'AWS managed services'),
+    simpler: core._simplerAlt || (core.alternatives.find(a => a.toLowerCase().includes('firebase') || a.toLowerCase().includes('pocketbase') || a.toLowerCase().includes('appwrite')) || core.alternatives[core.alternatives.length - 1] || 'Firebase for simplicity'),
+  };
+
+  return {
+    headline: core.headline,
+    database: core.database,
+    databaseWhy: core.databaseWhy,
+    backend: core.backend,
+    backendWhy: core.backendWhy,
+    frontend: core.frontend,
+    frontendWhy: core.frontendWhy,
+    searchLayer: core.searchLayer,
+    searchLayerWhy: core.searchLayerWhy,
+    auth: core.auth,
+    whyWon,
+    tradeoffs,
+    confidence,
+    whenToSwitch,
+    nextSteps,
+    starterPrompt,
+    suggestedSchema,
+    costTier,
+    altOptions,
+    costEstimate: core.costEstimate,
+    complexity: core.complexity,
+    alternatives: core.alternatives,
+    caveat: core.caveat,
+  };
+}
+
 export function decide(scenarioId: string, answers: Record<string, string>): StackRec {
   switch (scenarioId) {
     case 'search-web': return decideSearchWeb(answers);
@@ -14,7 +191,7 @@ export function decide(scenarioId: string, answers: Record<string, string>): Sta
 
 function decideSearchWeb(a: Record<string, string>): StackRec {
   if (a.searchType === 'semantic') {
-    return {
+    return enrich({
       headline: 'Supabase pgvector + Next.js',
       database: 'Supabase (pgvector extension)',
       databaseWhy: 'pgvector stores embeddings alongside your relational data in one database — no separate vector service needed.',
@@ -29,11 +206,11 @@ function decideSearchWeb(a: Record<string, string>): StackRec {
       complexity: 'medium',
       alternatives: ['Pinecone + Vercel AI SDK', 'Weaviate Cloud', 'Qdrant Cloud'],
       caveat: 'Embedding API costs scale with document count — pre-compute embeddings at ingest time, not query time.',
-    };
+    }, 'search-web', a);
   }
 
   if (a.dataType === 'document' && (a.searchType === 'fuzzy' || a.size === 'large')) {
-    return {
+    return enrich({
       headline: 'MongoDB Atlas + Atlas Search',
       database: 'MongoDB Atlas (M10+ for Atlas Search)',
       databaseWhy: 'Document model fits nested/flexible data naturally. Atlas Search adds fuzzy matching on the same cluster.',
@@ -48,11 +225,11 @@ function decideSearchWeb(a: Record<string, string>): StackRec {
       complexity: 'medium',
       alternatives: ['Supabase + Meilisearch', 'Elasticsearch + PostgreSQL', 'Typesense Cloud'],
       caveat: 'Atlas Search requires M10 tier ($57/mo minimum) — the free M0 cluster does not support it.',
-    };
+    }, 'search-web', a);
   }
 
   if (a.dataType === 'document' && a.auth === 'yes') {
-    return {
+    return enrich({
       headline: 'Firebase Firestore + Firebase Auth',
       database: 'Firebase Firestore',
       databaseWhy: 'Document model with built-in auth and real-time sync — no backend code needed for basic CRUD.',
@@ -67,11 +244,11 @@ function decideSearchWeb(a: Record<string, string>): StackRec {
       complexity: 'low',
       alternatives: ['Supabase', 'Appwrite', 'AWS Amplify'],
       caveat: 'Firestore has no built-in full-text search — add Algolia or Typesense if users need keyword search later.',
-    };
+    }, 'search-web', a);
   }
 
   if (a.dataType === 'document' && a.auth === 'no') {
-    return {
+    return enrich({
       headline: 'MongoDB Atlas free tier + React',
       database: 'MongoDB Atlas (M0 free tier)',
       databaseWhy: 'Free 512 MB cluster handles document queries well. No auth overhead needed.',
@@ -86,11 +263,11 @@ function decideSearchWeb(a: Record<string, string>): StackRec {
       complexity: 'low',
       alternatives: ['Supabase free tier', 'Firebase Spark plan', 'CouchDB'],
       caveat: 'M0 free tier has no Atlas Search — if you need search later, you\'ll need to upgrade to M10 ($57/mo).',
-    };
+    }, 'search-web', a);
   }
 
   if (a.dataType !== 'document' && a.searchType === 'fuzzy' && a.size !== 'small') {
-    return {
+    return enrich({
       headline: 'Supabase + Typesense Cloud',
       database: 'Supabase (PostgreSQL)',
       databaseWhy: 'Structured relational data in Postgres with Row Level Security for future auth needs.',
@@ -105,11 +282,11 @@ function decideSearchWeb(a: Record<string, string>): StackRec {
       complexity: 'medium',
       alternatives: ['Meilisearch Cloud', 'Algolia', 'Elasticsearch'],
       caveat: 'You must keep Typesense in sync with Postgres — build a sync worker or use Supabase webhooks.',
-    };
+    }, 'search-web', a);
   }
 
   if (a.dataType !== 'document' && a.searchType === 'fuzzy' && a.size === 'small') {
-    return {
+    return enrich({
       headline: 'Supabase + pg_trgm fuzzy search',
       database: 'Supabase (PostgreSQL)',
       databaseWhy: 'Postgres with pg_trgm extension handles fuzzy matching directly in SQL — no external service needed.',
@@ -124,11 +301,11 @@ function decideSearchWeb(a: Record<string, string>): StackRec {
       complexity: 'low',
       alternatives: ['Typesense Cloud', 'Meilisearch', 'Fuse.js (client-side)'],
       caveat: 'pg_trgm slows down on large datasets — if you outgrow 10K records, move to Typesense or Meilisearch.',
-    };
+    }, 'search-web', a);
   }
 
   if (a.dataType !== 'document' && a.searchType === 'fulltext' && a.size === 'large') {
-    return {
+    return enrich({
       headline: 'Neon + Meilisearch + Render',
       database: 'Neon (serverless PostgreSQL)',
       databaseWhy: 'Neon auto-pauses when idle, keeping costs near zero. Great for large datasets that aren\'t always queried.',
@@ -143,11 +320,11 @@ function decideSearchWeb(a: Record<string, string>): StackRec {
       complexity: 'high',
       alternatives: ['Supabase + Typesense', 'Algolia', 'Elasticsearch'],
       caveat: 'Two systems to keep in sync (Postgres + Meilisearch) — budget time for the sync worker and error handling.',
-    };
+    }, 'search-web', a);
   }
 
   if (a.dataType !== 'document' && a.searchType === 'fulltext') {
-    return {
+    return enrich({
       headline: 'Supabase full-text search',
       database: 'Supabase (PostgreSQL)',
       databaseWhy: 'Postgres FTS with tsvector/tsquery is built-in — no external search service needed for small/medium datasets.',
@@ -162,11 +339,11 @@ function decideSearchWeb(a: Record<string, string>): StackRec {
       complexity: 'low',
       alternatives: ['Meilisearch', 'Typesense', 'Algolia'],
       caveat: 'Postgres FTS doesn\'t handle typos — if users misspell queries often, add pg_trgm or switch to Typesense.',
-    };
+    }, 'search-web', a);
   }
 
   // searchType === 'filter' (fallback)
-  return {
+  return enrich({
     headline: 'Supabase filters + React',
     database: 'Supabase (PostgreSQL)',
     databaseWhy: 'Structured data with filters maps perfectly to SQL WHERE clauses. Supabase auto-generates the API.',
@@ -181,12 +358,12 @@ function decideSearchWeb(a: Record<string, string>): StackRec {
     complexity: 'low',
     alternatives: ['Firebase Firestore', 'Neon', 'PocketBase'],
     caveat: 'Filter-only UIs feel limited as data grows — plan to add full-text search if users start asking for a search bar.',
-  };
+  }, 'search-web', a);
 }
 
 function decideRealtime(a: Record<string, string>): StackRec {
   if (a.rtType === 'collab') {
-    return {
+    return enrich({
       headline: 'Liveblocks + Supabase',
       database: 'Supabase (PostgreSQL)',
       databaseWhy: 'Stores the canonical document state. Liveblocks handles the real-time collaboration layer.',
@@ -201,11 +378,11 @@ function decideRealtime(a: Record<string, string>): StackRec {
       complexity: 'medium',
       alternatives: ['Yjs + Hocuspocus', 'PartyKit', 'Convex'],
       caveat: 'Do not build CRDT conflict resolution yourself — it takes months to get right. Use Liveblocks or Yjs.',
-    };
+    }, 'realtime', a);
   }
 
   if (a.rtType === 'dashboard') {
-    return {
+    return enrich({
       headline: 'Supabase Realtime + Next.js',
       database: 'Supabase (PostgreSQL)',
       databaseWhy: 'Supabase Realtime listens to Postgres changes via logical replication — your dashboard auto-updates on INSERT/UPDATE.',
@@ -220,11 +397,11 @@ function decideRealtime(a: Record<string, string>): StackRec {
       complexity: 'low',
       alternatives: ['Firebase Realtime Database', 'Pusher Channels', 'Convex'],
       caveat: 'Supabase Realtime has a 200 concurrent connections limit on free tier — upgrade to Pro for production dashboards.',
-    };
+    }, 'realtime', a);
   }
 
   if (a.scale === 'large') {
-    return {
+    return enrich({
       headline: 'Pusher Channels + PostgreSQL',
       database: 'PostgreSQL (via Supabase or Neon)',
       databaseWhy: 'Postgres stores persistent data. Pusher handles the fan-out to thousands of concurrent WebSocket connections.',
@@ -239,11 +416,11 @@ function decideRealtime(a: Record<string, string>): StackRec {
       complexity: 'medium',
       alternatives: ['Ably', 'Socket.IO on Fly.io', 'Supabase Realtime (Pro)'],
       caveat: 'Pusher charges by message volume and concurrent connections — costs spike with high-frequency events.',
-    };
+    }, 'realtime', a);
   }
 
   // Default realtime
-  return {
+  return enrich({
     headline: 'Firebase Firestore realtime',
     database: 'Firebase Firestore',
     databaseWhy: 'Firestore\'s onSnapshot listener gives you real-time sync with zero WebSocket setup.',
@@ -258,12 +435,12 @@ function decideRealtime(a: Record<string, string>): StackRec {
     complexity: 'low',
     alternatives: ['Supabase Realtime', 'Convex', 'Appwrite Realtime'],
     caveat: 'Firestore charges per document read — real-time listeners count each document change as a read.',
-  };
+  }, 'realtime', a);
 }
 
 function decideAiApp(a: Record<string, string>): StackRec {
   if (a.aiType === 'search' || a.aiType === 'recommend') {
-    return {
+    return enrich({
       headline: 'Supabase pgvector + embeddings API',
       database: 'Supabase (pgvector extension)',
       databaseWhy: 'Store embeddings alongside your relational data. Cosine similarity search runs in SQL.',
@@ -278,11 +455,11 @@ function decideAiApp(a: Record<string, string>): StackRec {
       complexity: 'medium',
       alternatives: ['Pinecone + Vercel AI SDK', 'Weaviate Cloud', 'Qdrant Cloud'],
       caveat: 'pgvector performance degrades above ~500K vectors on free tier — consider Pinecone for larger scale.',
-    };
+    }, 'ai-app', a);
   }
 
   if (a.aiType === 'chatbot' && a.dataSource !== 'general') {
-    return {
+    return enrich({
       headline: 'RAG pipeline: Supabase pgvector + Groq',
       database: 'Supabase (pgvector extension)',
       databaseWhy: 'Stores your document embeddings for retrieval. Row Level Security protects per-user data.',
@@ -297,11 +474,11 @@ function decideAiApp(a: Record<string, string>): StackRec {
       complexity: 'high',
       alternatives: ['Pinecone + LangChain + OpenAI', 'Weaviate + LlamaIndex', 'Firebase + Vertex AI'],
       caveat: 'RAG quality depends heavily on chunking strategy — bad document splitting = bad answers. Budget time for chunk tuning.',
-    };
+    }, 'ai-app', a);
   }
 
   if (a.aiType === 'chatbot' && a.dataSource === 'general') {
-    return {
+    return enrich({
       headline: 'Groq free tier (stateless chatbot)',
       database: 'None — stateless (or Upstash Redis for session memory)',
       databaseWhy: 'General-knowledge chatbots don\'t need a database. Use Upstash Redis if you want conversation history.',
@@ -316,11 +493,11 @@ function decideAiApp(a: Record<string, string>): StackRec {
       complexity: 'low',
       alternatives: ['OpenAI API + Vercel', 'Anthropic Claude API', 'Google Gemini API'],
       caveat: 'Groq free tier has rate limits (30 RPM on some models) — not suitable for production with many concurrent users.',
-    };
+    }, 'ai-app', a);
   }
 
   // aiType === 'generate'
-  return {
+  return enrich({
     headline: 'Groq + Vercel (content generation)',
     database: 'Supabase (optional — for storing generated content)',
     databaseWhy: 'Store prompts and generated outputs if you need history. Skip if stateless generation is enough.',
@@ -335,12 +512,12 @@ function decideAiApp(a: Record<string, string>): StackRec {
     complexity: 'low',
     alternatives: ['OpenAI API', 'Anthropic Claude', 'Replicate (for image generation)'],
     caveat: 'AI-generated content needs human review — add moderation or at minimum a disclaimer to your UI.',
-  };
+  }, 'ai-app', a);
 }
 
 function decideInternalTool(a: Record<string, string>): StackRec {
   if (a.users === 'nontechnical' && a.displays !== 'analytics') {
-    return {
+    return enrich({
       headline: 'Retool (no-code internal tool)',
       database: 'Existing database or Retool Database (built-in PostgreSQL)',
       databaseWhy: 'Retool connects directly to your existing DB. If starting fresh, Retool Database is a hosted Postgres.',
@@ -355,11 +532,11 @@ function decideInternalTool(a: Record<string, string>): StackRec {
       complexity: 'low',
       alternatives: ['AppSmith (open source)', 'Budibase', 'Tooljet'],
       caveat: 'Retool locks you into their platform — if you outgrow it, you\'ll rebuild from scratch in custom code.',
-    };
+    }, 'internal-tool', a);
   }
 
   if (a.displays === 'analytics') {
-    return {
+    return enrich({
       headline: 'Supabase + Tremor (analytics dashboard)',
       database: 'Supabase (PostgreSQL)',
       databaseWhy: 'SQL is ideal for analytics queries — GROUP BY, window functions, aggregations all in Postgres.',
@@ -374,11 +551,11 @@ function decideInternalTool(a: Record<string, string>): StackRec {
       complexity: 'medium',
       alternatives: ['Metabase (self-hosted)', 'Retool', 'Grafana'],
       caveat: 'Analytics queries on large tables can be slow — create materialized views or summary tables for dashboards.',
-    };
+    }, 'internal-tool', a);
   }
 
   // Default internal tool
-  return {
+  return enrich({
     headline: 'Supabase + Next.js admin panel',
     database: 'Supabase (PostgreSQL)',
     databaseWhy: 'Postgres handles CRUD, workflows, and data integrity. Row Level Security controls team access.',
@@ -393,13 +570,13 @@ function decideInternalTool(a: Record<string, string>): StackRec {
     complexity: 'medium',
     alternatives: ['Retool', 'AppSmith', 'Refine (open source admin framework)'],
     caveat: 'Custom admin panels take longer to build than no-code tools — evaluate if Retool is fast enough first.',
-  };
+  }, 'internal-tool', a);
 }
 
 function decideMobile(a: Record<string, string>): StackRec {
   if (a.offline === 'yes') {
     if (a.framework === 'flutter') {
-      return {
+      return enrich({
         headline: 'Supabase + Isar (Flutter offline)',
         database: 'Supabase (PostgreSQL) + Isar (local Flutter DB)',
         databaseWhy: 'Supabase is the remote source of truth. Isar provides fast local storage with offline-first sync.',
@@ -414,10 +591,10 @@ function decideMobile(a: Record<string, string>): StackRec {
         complexity: 'high',
         alternatives: ['Firebase + Hive', 'Realm (MongoDB)', 'WatermelonDB'],
         caveat: 'Offline sync conflict resolution is complex — define a clear "last write wins" or merge strategy upfront.',
-      };
+      }, 'mobile', a);
     }
 
-    return {
+    return enrich({
       headline: 'Firebase offline persistence',
       database: 'Firebase Firestore (with offline persistence enabled)',
       databaseWhy: 'Firestore has built-in offline persistence — cached reads work without internet, writes queue and sync automatically.',
@@ -432,11 +609,11 @@ function decideMobile(a: Record<string, string>): StackRec {
       complexity: 'low',
       alternatives: ['Supabase + WatermelonDB', 'Realm (MongoDB)', 'Appwrite'],
       caveat: 'Firestore offline cache has no size limit by default — large datasets will consume device storage. Set cache size limits.',
-    };
+    }, 'mobile', a);
   }
 
   if (a.needs === 'realtime' || a.needs === 'all') {
-    return {
+    return enrich({
       headline: 'Firebase (complete BaaS)',
       database: 'Firebase Firestore',
       databaseWhy: 'Firestore provides real-time listeners, offline sync, and auth — everything a mobile app needs in one platform.',
@@ -451,11 +628,11 @@ function decideMobile(a: Record<string, string>): StackRec {
       complexity: 'low',
       alternatives: ['Supabase', 'Appwrite', 'AWS Amplify'],
       caveat: 'Firebase vendor lock-in is real — migrating away means rewriting auth, database, and storage integrations.',
-    };
+    }, 'mobile', a);
   }
 
   // Default mobile
-  return {
+  return enrich({
     headline: 'Supabase + mobile framework',
     database: 'Supabase (PostgreSQL)',
     databaseWhy: 'Full relational database with Row Level Security, auth, and storage — covers most mobile backend needs.',
@@ -470,12 +647,12 @@ function decideMobile(a: Record<string, string>): StackRec {
     complexity: 'low',
     alternatives: ['Firebase', 'Appwrite', 'PocketBase'],
     caveat: 'Supabase mobile SDKs are newer than Firebase — check that your specific feature (e.g., push notifications) is supported.',
-  };
+  }, 'mobile', a);
 }
 
 function decideSaas(a: Record<string, string>): StackRec {
   if (a.auth === 'sso' || a.auth === 'both') {
-    return {
+    return enrich({
       headline: 'Vercel + Supabase + Clerk (SSO)',
       database: 'Supabase (PostgreSQL)',
       databaseWhy: 'Multi-tenant SaaS needs relational integrity. Supabase Row Level Security isolates tenant data.',
@@ -490,11 +667,11 @@ function decideSaas(a: Record<string, string>): StackRec {
       complexity: 'high',
       alternatives: ['Auth0 + Vercel + Supabase', 'WorkOS + Next.js', 'Supabase Auth (no SSO on free tier)'],
       caveat: 'Enterprise SSO (SAML) adds complexity and cost — Clerk charges $25/mo+ for SSO. Budget for the auth layer.',
-    };
+    }, 'saas', a);
   }
 
   // Default SaaS
-  return {
+  return enrich({
     headline: 'Vercel + Supabase + Auth.js',
     database: 'Supabase (PostgreSQL)',
     databaseWhy: 'Relational data model suits multi-tenant SaaS. Row Level Security with tenant_id provides data isolation.',
@@ -509,5 +686,5 @@ function decideSaas(a: Record<string, string>): StackRec {
     complexity: 'medium',
     alternatives: ['Clerk + Vercel', 'Supabase Auth (built-in)', 'Firebase + Next.js'],
     caveat: 'Auth.js session handling can be tricky with Supabase Row Level Security — sync the Auth.js user ID to Supabase early.',
-  };
+  }, 'saas', a);
 }

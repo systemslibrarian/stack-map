@@ -10,8 +10,8 @@
     </script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>stack-map — stack decision wizard</title>
-    <meta name="description" content="Browser-based stack decision wizard — 6 scenario paths, 12 database profiles, specific opinionated recommendations." />
+    <title>Stack Map — Stack Decision Engine for Developers</title>
+    <meta name="description" content="Stack Map: A complete stack decision + comparison + implementation advisor. Choose the right stack, understand tradeoffs, get build-ready next steps." />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;1,9..40,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -31,17 +31,24 @@
     <a href="#main-content" class="skip-link">Skip to content</a>
 
     <nav class="site-nav" aria-label="Main navigation">
-      <a href="/stack-map/" class="nav-brand">stack-map</a>
+      <a href="/stack-map/" class="nav-brand"><span class="brand-icon">◈</span> stack-map</a>
       <div id="nav-right" class="nav-right"></div>
     </nav>
 
+    <section class="hero">
+      <h1 class="hero-title">Find your perfect stack</h1>
+      <p class="hero-sub">Answer a few questions. Get an opinionated stack recommendation with tradeoffs, costs, next steps, and a starter prompt — in under 60 seconds.</p>
+    </section>
+
     <div class="mode-tabs" role="tablist">
       <button id="wizard-tab" class="mode-tab active" role="tab" aria-selected="true" aria-controls="wizard-panel" tabindex="0" data-panel="wizard-panel">Stack wizard</button>
+      <button id="compare-tab" class="mode-tab" role="tab" aria-selected="false" aria-controls="compare-panel" tabindex="-1" data-panel="compare-panel">Compare</button>
       <button id="db-tab" class="mode-tab" role="tab" aria-selected="false" aria-controls="db-panel" tabindex="-1" data-panel="db-panel">Database guide</button>
     </div>
 
     <main id="main-content">
       <div id="wizard-panel" class="panel active" role="tabpanel" aria-labelledby="wizard-tab" aria-live="polite"></div>
+      <div id="compare-panel" class="panel" role="tabpanel" aria-labelledby="compare-tab" hidden></div>
       <div id="db-panel" class="panel" role="tabpanel" aria-labelledby="db-tab" hidden></div>
     </main>
 

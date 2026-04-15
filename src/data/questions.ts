@@ -1,12 +1,54 @@
 import type { Question } from './types';
 
-export const SCENARIOS: { id: string; name: string; desc: string }[] = [
-  { id: 'search-web', name: 'Searchable database + web app', desc: 'Users search, filter, or browse structured data' },
-  { id: 'realtime', name: 'Real-time app', desc: 'Live updates, collaboration, or dashboards' },
-  { id: 'ai-app', name: 'AI-powered app', desc: 'Semantic search, chatbot, or content generation' },
-  { id: 'internal-tool', name: 'Internal tool', desc: 'Admin panel, dashboard, or back-office app' },
-  { id: 'mobile', name: 'Mobile app', desc: 'iOS, Android, or cross-platform with a backend' },
-  { id: 'saas', name: 'SaaS product', desc: 'Multi-tenant app with auth, billing, and APIs' },
+export const COMMON_QUESTIONS: Question[] = [
+  {
+    id: 'teamSize',
+    label: 'What is your team size?',
+    hint: 'Solo developers and enterprises need different defaults.',
+    opts: [
+      { v: 'solo', l: 'Solo developer' },
+      { v: 'small', l: 'Small team (2 – 10 people)' },
+      { v: 'enterprise', l: 'Enterprise / large team' },
+    ],
+  },
+  {
+    id: 'budget',
+    label: 'What is your infrastructure budget?',
+    opts: [
+      { v: 'free', l: 'Free tier only — $0 matters' },
+      { v: 'low', l: 'Low budget — under $50/mo' },
+      { v: 'flexible', l: 'Flexible — performance over cost' },
+    ],
+  },
+  {
+    id: 'experience',
+    label: 'What is your experience level?',
+    hint: 'Affects how opinionated the recommendation will be.',
+    opts: [
+      { v: 'beginner', l: 'Beginner — learning as I go' },
+      { v: 'intermediate', l: 'Intermediate — shipped a few projects' },
+      { v: 'advanced', l: 'Advanced — production experience' },
+    ],
+  },
+  {
+    id: 'lockIn',
+    label: 'How much vendor lock-in can you tolerate?',
+    hint: 'Managed services are faster but harder to migrate away from.',
+    opts: [
+      { v: 'low', l: 'Low — I want to own my stack' },
+      { v: 'medium', l: 'Medium — managed is fine if I can migrate' },
+      { v: 'high', l: 'High — I just want it to work' },
+    ],
+  },
+];
+
+export const SCENARIOS: { id: string; name: string; desc: string; icon: string }[] = [
+  { id: 'search-web', name: 'Searchable web app', desc: 'Users search, filter, or browse structured data', icon: '🔍' },
+  { id: 'realtime', name: 'Real-time app', desc: 'Live updates, collaboration, or dashboards', icon: '⚡' },
+  { id: 'ai-app', name: 'AI-powered app', desc: 'Semantic search, chatbot, or content generation', icon: '🤖' },
+  { id: 'internal-tool', name: 'Internal tool', desc: 'Admin panel, dashboard, or back-office app', icon: '🔧' },
+  { id: 'mobile', name: 'Mobile app', desc: 'iOS, Android, or cross-platform with a backend', icon: '📱' },
+  { id: 'saas', name: 'SaaS product', desc: 'Multi-tenant app with auth, billing, and APIs', icon: '🏗️' },
 ];
 
 export const QUESTIONS: Record<string, Question[]> = {

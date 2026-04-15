@@ -2,6 +2,7 @@ import './styles/main.css'
 import { mountThemeToggle } from './components/ThemeToggle'
 import { mountWizard } from './components/Wizard'
 import { mountDatabaseGuide } from './components/DatabaseGuide'
+import { mountComparison } from './components/Comparison'
 import { mountFooter } from './components/Footer'
 import { decide } from './engine/decide'
 import { DATABASES } from './data/databases'
@@ -10,15 +11,17 @@ import { QUESTIONS } from './data/questions'
 document.addEventListener('DOMContentLoaded', () => {
   const navRight = document.getElementById('nav-right')
   const wizardPanel = document.getElementById('wizard-panel')
+  const comparePanel = document.getElementById('compare-panel')
   const dbPanel = document.getElementById('db-panel')
   const footer = document.getElementById('footer')
 
-  if (!navRight || !wizardPanel || !dbPanel || !footer) {
+  if (!navRight || !wizardPanel || !comparePanel || !dbPanel || !footer) {
     throw new Error('App shell mount points are missing from index.html')
   }
 
   mountThemeToggle(navRight)
   mountWizard(wizardPanel, { QUESTIONS, decide })
+  mountComparison(comparePanel)
   mountDatabaseGuide(dbPanel, { DATABASES })
   mountFooter(footer)
 
@@ -28,7 +31,6 @@ document.addEventListener('DOMContentLoaded', () => {
   function activateTab(tab: HTMLButtonElement): void {
     tabs.forEach(t => {
       const isActive = t === tab
-        t.classList.remove('active')
       t.setAttribute('aria-selected', String(isActive))
       t.tabIndex = isActive ? 0 : -1
       t.classList.toggle('active', isActive)
