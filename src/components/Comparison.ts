@@ -153,7 +153,6 @@ export function mountComparison(el: HTMLElement): void {
     el.appendChild(tableWrap);
 
     // Overall winner
-    const overallWinner = leftWins > rightWins ? lName : rightWins > leftWins ? rName : 'Tie';
     const summary = document.createElement('div');
     summary.className = 'compare-summary';
     summary.innerHTML = `
